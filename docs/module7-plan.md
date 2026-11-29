@@ -64,6 +64,31 @@ behavior on a real machine, with OS build, machine, and date recorded.
 - K5 (unverified): `StopAnimation` leaves the property at its current
   animated value. Probe: stop mid-flight and read the held value.
 
+## Lowering rule: explicit linear easing (established 2026-11-29)
+
+Probes 0040-0043 (2026-11-28/29, Win10 22H2 19045.6456) falsified the
+planner's standing assumption that a keyframe with no easing evaluates
+linearly (`composition.h` `EvaluateKeyframes`: the no-easing branch takes
+`frac`): 0040 (controller cells, no easing) FAILed 0/9; 0041 showed the
+same warp with no controller at all; 0042 passed 3/3 only in the cell
+whose ending keyframe carried an explicit `LinearEasingFunction` (the
+no-easing cell FAILed 0/3); 0043 passed 9/9 with explicit linear easing
+on every ending keyframe. Keyframes without easing are evaluated by a
+default non-linear function on the target OS; the internal mechanism is
+not established, and the finding is limited to the tested device, OS
+build, and model. The 0040/0041/0042 FAILs stand as recorded.
+
+Rule (binding on future lowering/backend work): any lowering that
+intends a linear segment MUST attach an explicit linear easing function
+(`Compositor.CreateLinearEasingFunction`, three-argument
+`InsertKeyFrame`) to the keyframe ending that segment. A keyframe with
+no easing MUST NOT be assumed linear. `composition.h` is a frozen file
+and is NOT changed by this rule; the rule constrains what lowering code
+may emit. The spring path and the K1/K2 conclusions are unaffected
+(they use explicit easings or springs, not un-eased keyframes); the
+planner's linear keyframe model (`SimulateKeyframes`) holds only under
+explicit linear easing.
+
 ## Sequencing and acceptance
 
 1. Probe harness first (read-only probes, no behavior change), one probe per
