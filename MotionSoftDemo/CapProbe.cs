@@ -17,6 +17,17 @@
 // the OS build in one CAPS line, so the defaults can be
 // checked against a real machine instead of assumed.
 //
+// Presence queries MUST name the namespace the code actually
+// exercises (Microsoft.UI.Composition, the WinUI 3 /
+// Windows App SDK projection). Patch 0049 queried
+// Windows.UI.Composition and its SpringScalarAnimation
+// type check returned False while the method check
+// returned True -- the two namespaces are not equivalent
+// for presence purposes, and that FAIL (3/4) stands as
+// recorded; it says nothing about Microsoft.UI spring
+// availability, which the S1/S2/S5 probes exercised
+// extensively. If the Microsoft.UI queries also return
+// False, that is a finding about the probe method itself.
 // Four checks, each presence-then-exercise; a check that
 // fails records its reason and the rest still run:
 //   SPRING: IsTypePresent SpringScalarAnimation +
@@ -174,8 +185,8 @@ public sealed partial class MainPage
                     // ---- SPRING ----
                     try
                     {
-                        bool typeOk = TypePresent("Windows.UI.Composition.SpringScalarAnimation");
-                        bool methodOk = MethodPresent("Windows.UI.Composition.Compositor", "CreateSpringScalarAnimation");
+                        bool typeOk = TypePresent("Microsoft.UI.Composition.SpringScalarAnimation");
+                        bool methodOk = MethodPresent("Microsoft.UI.Composition.Compositor", "CreateSpringScalarAnimation");
                         Both($"CHECK spring typePresent={typeOk} methodPresent={methodOk}");
                         if (typeOk && methodOk)
                         {
@@ -213,8 +224,8 @@ public sealed partial class MainPage
                     // ---- BEZIER ----
                     try
                     {
-                        bool typeOk = TypePresent("Windows.UI.Composition.CubicBezierEasingFunction");
-                        bool methodOk = MethodPresent("Windows.UI.Composition.Compositor", "CreateCubicBezierEasingFunction");
+                        bool typeOk = TypePresent("Microsoft.UI.Composition.CubicBezierEasingFunction");
+                        bool methodOk = MethodPresent("Microsoft.UI.Composition.Compositor", "CreateCubicBezierEasingFunction");
                         Both($"CHECK bezier typePresent={typeOk} methodPresent={methodOk}");
                         if (typeOk && methodOk)
                         {
@@ -278,8 +289,8 @@ public sealed partial class MainPage
                     // ---- KEYFRAMES (512) ----
                     try
                     {
-                        bool typeOk = TypePresent("Windows.UI.Composition.ScalarKeyFrameAnimation");
-                        bool methodOk = MethodPresent("Windows.UI.Composition.Compositor", "CreateScalarKeyFrameAnimation");
+                        bool typeOk = TypePresent("Microsoft.UI.Composition.ScalarKeyFrameAnimation");
+                        bool methodOk = MethodPresent("Microsoft.UI.Composition.Compositor", "CreateScalarKeyFrameAnimation");
                         Both($"CHECK keyframes typePresent={typeOk} methodPresent={methodOk}");
                         if (typeOk && methodOk)
                         {
