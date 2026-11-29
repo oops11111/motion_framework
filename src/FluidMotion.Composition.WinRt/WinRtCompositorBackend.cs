@@ -50,7 +50,9 @@ public sealed class WinRtCompositorBackend : ICompositorBackend
     public void StartSpring(ulong target, string path, SpringAnimation spring)
     {
         Visual visual = Require(target);
-        SpringScalarAnimation a = _compositor.CreateSpringScalarAnimation();
+        // Explicit type name does not resolve in this project (CS0246 on the
+        // 0055 Windows build); every in-repo precedent uses var here.
+        var a = _compositor.CreateSpringScalarAnimation();
         a.FinalValue = (float)spring.Target;
         a.InitialValue = (float)spring.From;
         a.InitialVelocity = (float)spring.FromVelocity;
