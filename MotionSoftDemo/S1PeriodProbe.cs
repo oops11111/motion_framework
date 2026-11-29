@@ -27,6 +27,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using FluidMotion.Composition;
+using FluidMotion.Composition.WinRt;
 
 namespace MotionSoftDemo;
 
@@ -55,6 +57,7 @@ public sealed partial class MainPage
         Both($"# CELL r={F(S1PeriodResponse, 4)} zeta={F(S1PeriodZeta, 2)} Period={F(period, 7)} DampingRatio={F(S1PeriodZeta, 2)} travel 0->240 IV=0 IVel=0 trials={S1PeriodTrials}");
         Both($"# PREDICT S1 T_d=r/sqrt(1-z^2)={F(tPred, 4)}s rival T={F(tRival, 4)}s tol=+/-{F(S1PeriodTolerance * 100, 1)}% (WGC quantum ~16.7ms ~3.2% of T_d; 3-point parabolic peak interpolation)");
         Both("# VERDICT rule: PASS iff every trial finds >=3 peaks and |median interval - T_d|/T_d <= tol; INVALID iff capture/calibration insufficient; else FAIL");
+        Both($"# MODE path={(_s1PeriodBackend ? "backend-via-dispatcher map=offsetX->Translation.X" : "direct")}");
         try
         {
             var hwnd = Process.GetCurrentProcess().MainWindowHandle;
@@ -95,13 +98,41 @@ public sealed partial class MainPage
                     }
                 }
                 int passes = 0;
+                CompositionDispatcher? backendDispatcher = null;
+                if (_s1PeriodBackend)
+                {
+                    var probe = new StaticCapabilityProbe();
+                    probe.Add("offsetX", new[] { "Translation.X" }); // design §7: evidence path, not the C++ Offset.X table
+                    backendDispatcher = new CompositionDispatcher(probe, new WinRtCompositorBackend(_comp!, _ => _visual));
+                }
                 for (int k = 0; k < S1PeriodTrials; k++)
                 {
                     CompReset(0, "s1-period trial"); await WaitNear(0); await Task.Delay(250);
-                    var a = _comp!.CreateSpringScalarAnimation();
-                    a.Period = TimeSpan.FromSeconds(period); a.DampingRatio = (float)S1PeriodZeta;
-                    a.InitialValue = 0f; a.InitialVelocity = 0f; a.FinalValue = 240f;
-                    long q0 = Qpc; _visual!.StartAnimation("Translation.X", a);
+                    long q0 = Qpc;
+                    if (_s1PeriodBackend)
+                    {
+                        // Same cell through the planner + WinRT backend: the
+                        // override snapshot seeds the spring from rest, the
+                        // dispatcher lowers it, the backend starts it.
+                        // SpringParams is fully qualified: MotionSoftDemo has
+                        // its own SpringParams (MotionSystem.cs).
+                        var snap = new ControllerSnapshot { Id = 1, Target = 1, ClockTime = 0 };
+                        snap.OwnedProperties.Add("offsetX");
+                        snap.Overrides.Add(new SpringOverrideInfo
+                        {
+                            Property = "offsetX",
+                            Params = new FluidMotion.Composition.SpringParams(S1PeriodResponse, S1PeriodZeta),
+                            From = 0, FromVelocity = 0, Target = 240, StartClock = 0,
+                        });
+                        backendDispatcher!.Submit(snap);
+                    }
+                    else
+                    {
+                        var a = _comp!.CreateSpringScalarAnimation();
+                        a.Period = TimeSpan.FromSeconds(period); a.DampingRatio = (float)S1PeriodZeta;
+                        a.InitialValue = 0f; a.InitialVelocity = 0f; a.FinalValue = 240f;
+                        _visual!.StartAnimation("Translation.X", a);
+                    }
                     await Task.Delay(1600);
                     var samples = ReadCaptures().Where(c => c.N > 50 && c.QpcArrive > q0).OrderBy(c => c.QpcArrive)
                         .Select(c => (t: SecSince(q0, c.QpcArrive), x: (c.Cx - cx0) / pxPerDip)).ToList();

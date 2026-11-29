@@ -48,6 +48,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\src\FluidMotion.Composition\FluidMotion.Composition.csproj" />
+    <ProjectReference Include="..\src\FluidMotion.Composition.WinRt\FluidMotion.Composition.WinRt.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="..\MotionNative\fluidmotion.dll" Link="fluidmotion.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\MotionNative\fluidmotion.dll')" />
     <Content Include="fluidmotion.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('fluidmotion.dll')" />
     <Content Include="..\MotionNative\mfprobe.dll" Link="mfprobe.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\MotionNative\mfprobe.dll')" />
