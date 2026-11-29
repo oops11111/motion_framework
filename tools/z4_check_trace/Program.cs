@@ -106,15 +106,22 @@ static int SelfTest()
         Ok(header != null, "found composition.h");
         if (header != null)
         {
+            // The located header is the working-tree file: LF on some
+            // checkouts, CRLF on autocrlf Windows checkouts. Its raw bytes
+            // must be exactly one of the two known digests; the normalized
+            // check below remains the strict content guard, so this admits
+            // no other content. (The git blob itself is LF.)
+            const string crlfDigest = "33d826c77d99c3feb545b79f16a5a3fc9f5ac200716f24759dfcbf8e60196e97";
             Z4TextHash lf = Z4SessionCore.HashTextFile(header);
             Ok(lf.Normalized == Z4SessionCore.ExpectedCompositionSha, "LF normalized hash is a55d4952");
-            Ok(lf.Raw == Z4SessionCore.ExpectedCompositionSha, "git blob is LF so raw matches");
+            Ok(lf.Raw == Z4SessionCore.ExpectedCompositionSha || lf.Raw == crlfDigest,
+                "working-tree bytes are the LF blob or its CRLF form");
             byte[] crlf = ToCrlf(File.ReadAllBytes(header));
             string crlfPath = Path.Combine(dir, "composition.h");
             File.WriteAllBytes(crlfPath, crlf);
             Z4TextHash cr = Z4SessionCore.HashTextFile(crlfPath);
             Ok(cr.Normalized == Z4SessionCore.ExpectedCompositionSha, "CRLF normalized hash is a55d4952");
-            Ok(cr.Raw == "33d826c77d99c3feb545b79f16a5a3fc9f5ac200716f24759dfcbf8e60196e97", "CRLF raw hash is the autocrlf working-tree digest");
+            Ok(cr.Raw == crlfDigest, "CRLF raw hash is the autocrlf working-tree digest");
         }
 
         string leaf = Z4SessionCore.SessionLeaf(@"C:\repo\z4\results_etw_l1_smoke_r1\K93N3P8\s3-packaged");
@@ -149,8 +156,13 @@ static int SelfTest()
     return fails == 0 ? 0 : 1;
 }
 
-static byte[] ToCrlf(byte[] lf)
+static byte[] ToCrlf(byte[] bytes)
 {
+    // Normalize to LF first: the input may already be CRLF (autocrlf
+    // checkout), and a blind insert would double every \r, breaking the
+    // CRLF fixture hashes below. Reuses the session's normalization so
+    // the fixture is the true CRLF form on any checkout.
+    byte[] lf = Z4SessionCore.NormalizeNewlines(bytes);
     var list = new List<byte>(lf.Length + 64);
     foreach (byte b in lf)
     {
