@@ -184,7 +184,11 @@ public sealed partial class MainPage
                             a.DampingRatio = 0.78f;
                             a.InitialValue = 0f;
                             a.FinalValue = 240f;
-                            string rb = $"readback periodMs={F(a.Period.TotalMilliseconds, 0)} damping={F(a.DampingRatio, 2)} final={F(a.FinalValue, 0)}";
+                            // FinalValue is float? (patch 0031 lesson):
+                            // a null readback after assignment means the
+                            // spring did not take the value.
+                            bool finalOk = a.FinalValue.HasValue;
+                            string rb = $"readback periodMs={F(a.Period.TotalMilliseconds, 0)} damping={F(a.DampingRatio, 2)} final={(finalOk ? F(a.FinalValue!.Value, 0) : "null")}";
                             long q0 = Qpc;
                             _visual!.StartAnimation("Translation.X", a);
                             await Task.Delay(600);
@@ -193,8 +197,8 @@ public sealed partial class MainPage
                             CompReset(0, "cap spring end"); await Task.Delay(300);
                             var s = Samples(q0, qEnd);
                             double moved = s.Count > 0 ? s.Max(p => Math.Abs(p.x - zeroDip)) : double.NaN;
-                            Both($"CHECK spring {rb} n={s.Count} maxMoved={F(moved, 2)}");
-                            springOk = !double.IsNaN(moved) && moved > 1.0;
+                            Both($"CHECK spring {rb} n={s.Count} maxMoved={F(moved, 2)} finalOk={finalOk}");
+                            springOk = finalOk && !double.IsNaN(moved) && moved > 1.0;
                             if (!springOk) failures.Add("springNaturalMotion");
                         }
                         else failures.Add("springNaturalMotion");
