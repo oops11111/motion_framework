@@ -24,10 +24,19 @@
 // type check returned False while the method check
 // returned True -- the two namespaces are not equivalent
 // for presence purposes, and that FAIL (3/4) stands as
-// recorded; it says nothing about Microsoft.UI spring
-// availability, which the S1/S2/S5 probes exercised
-// extensively. If the Microsoft.UI queries also return
-// False, that is a finding about the probe method itself.
+// recorded. Patch 0050 re-queried Microsoft.UI and got
+// the SAME split (type False, method True), while the
+// other two types returned True/True -- two rounds of
+// evidence that IsTypePresent is NOT a reliable gate for
+// SpringScalarAnimation in this environment, although
+// the type is demonstrably usable (every spring probe,
+// S1/S2/S5, creates and runs it on this same machine).
+// That FAIL (3/4) also stands as recorded. From this
+// patch on, presence is RECORDED, not gating: the
+// exercise is always attempted, and for an activatable
+// WinRT type a successful factory call IS the presence
+// proof (an absent type throws). A throw or a failed
+// exercise FAILs the capability by name.
 // Four checks, each presence-then-exercise; a check that
 // fails records its reason and the rest still run:
 //   SPRING: IsTypePresent SpringScalarAnimation +
@@ -90,8 +99,8 @@ public sealed partial class MainPage
         void Both(string s) { Log(s); art.WriteLine(s); art.Flush(); }
         Both("# win_cap_raw.txt — MF-02 real capability probe (ApiInformation presence + exercise)");
         Both("# wall=" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "; OS=" + Environment.OSVersion.Version);
-        Both("# CHECKS springNaturalMotion / cubicBezier / bezierOvershoot / maxKeyframes(512); each presence-then-exercise; CAPS line records OS build + four fields");
-        Both("# VERDICT rule: PASS iff all four checks succeed; a false capability FAILs by name; no-calibration => INVALID");
+        Both("# CHECKS springNaturalMotion / cubicBezier / bezierOvershoot / maxKeyframes(512); presence recorded (not gating), exercise decides; CAPS line records OS build + four fields");
+        Both("# VERDICT rule: PASS iff all four exercises succeed; presence values recorded only; a failed exercise FAILs by name; no-calibration => INVALID");
         try
         {
             var hwnd = Process.GetCurrentProcess().MainWindowHandle;
@@ -187,8 +196,8 @@ public sealed partial class MainPage
                     {
                         bool typeOk = TypePresent("Microsoft.UI.Composition.SpringScalarAnimation");
                         bool methodOk = MethodPresent("Microsoft.UI.Composition.Compositor", "CreateSpringScalarAnimation");
-                        Both($"CHECK spring typePresent={typeOk} methodPresent={methodOk}");
-                        if (typeOk && methodOk)
+                        Both($"CHECK spring typePresent={typeOk} methodPresent={methodOk} presence-recorded-only");
+                        // Exercise always attempted (see header).
                         {
                             var a = _comp!.CreateSpringScalarAnimation();
                             a.Period = TimeSpan.FromSeconds(0.32);
@@ -212,7 +221,7 @@ public sealed partial class MainPage
                             springOk = finalOk && !double.IsNaN(moved) && moved > 1.0;
                             if (!springOk) failures.Add("springNaturalMotion");
                         }
-                        else failures.Add("springNaturalMotion");
+
                     }
                     catch (Exception ex)
                     {
@@ -226,8 +235,8 @@ public sealed partial class MainPage
                     {
                         bool typeOk = TypePresent("Microsoft.UI.Composition.CubicBezierEasingFunction");
                         bool methodOk = MethodPresent("Microsoft.UI.Composition.Compositor", "CreateCubicBezierEasingFunction");
-                        Both($"CHECK bezier typePresent={typeOk} methodPresent={methodOk}");
-                        if (typeOk && methodOk)
+                        Both($"CHECK bezier typePresent={typeOk} methodPresent={methodOk} presence-recorded-only");
+                        // Exercise always attempted (see header).
                         {
                             var ease = _comp!.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0f), new Vector2(1f, 1f));
                             var k = _comp!.CreateScalarKeyFrameAnimation();
@@ -247,7 +256,7 @@ public sealed partial class MainPage
                             bezierOk = !double.IsNaN(moved) && moved > 1.0;
                             if (!bezierOk) failures.Add("cubicBezier");
                         }
-                        else failures.Add("cubicBezier");
+
                     }
                     catch (Exception ex)
                     {
@@ -291,8 +300,8 @@ public sealed partial class MainPage
                     {
                         bool typeOk = TypePresent("Microsoft.UI.Composition.ScalarKeyFrameAnimation");
                         bool methodOk = MethodPresent("Microsoft.UI.Composition.Compositor", "CreateScalarKeyFrameAnimation");
-                        Both($"CHECK keyframes typePresent={typeOk} methodPresent={methodOk}");
-                        if (typeOk && methodOk)
+                        Both($"CHECK keyframes typePresent={typeOk} methodPresent={methodOk} presence-recorded-only");
+                        // Exercise always attempted (see header).
                         {
                             var k = _comp!.CreateScalarKeyFrameAnimation();
                             for (int i = 0; i < 512; i++)
@@ -311,7 +320,7 @@ public sealed partial class MainPage
                             keyframesOk = !double.IsNaN(moved) && moved > 1.0;
                             if (!keyframesOk) failures.Add("maxKeyframes");
                         }
-                        else failures.Add("maxKeyframes");
+
                     }
                     catch (Exception ex)
                     {
