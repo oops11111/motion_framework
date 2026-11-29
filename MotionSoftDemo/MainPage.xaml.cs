@@ -980,10 +980,10 @@ public sealed partial class MainPage : Page
                 _compDispatcher!.Submit(snap);
                 _shActive = true; _shFrom = v0; _shVel = vel0; _shTarget = target; _shT0Ms = now; _shResponse = response; _shDamping = damping;
                 _shSettle = MfProbe.mf_spring_settle(response, damping, v0, target, vel0);
-                var cs = new CompStart(label, q, now, v0, vel0, target, response, damping, true, _shSettle);
-                _starts.Add(cs);
+                var backendCs = new CompStart(label, q, now, v0, vel0, target, response, damping, true, _shSettle);
+                _starts.Add(backendCs);
                 Log($"COMP spring [backend] [{label}] gen={gen} -> {F(target)} InitialValue={F(v0)} InitialVelocity={F(vel0)} Period={response}s mappedPeriod={F(pp.Spring.Period)}s DampingRatio={damping} shadowSettle={F(_shSettle)}s qpc={q}");
-                return cs;
+                return backendCs;
             }
             Log($"COMP spring [backend-fallback] [{label}] plan={plan} -> direct path");
         }
