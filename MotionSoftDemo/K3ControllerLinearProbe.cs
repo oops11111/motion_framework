@@ -45,6 +45,8 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
+using FluidMotion.Composition;
+using FluidMotion.Composition.WinRt;
 
 namespace MotionSoftDemo;
 
@@ -64,6 +66,7 @@ public sealed partial class MainPage
         Both("# CELL linear 0->240 duration=1.0s; P: Progress=0.5 rate=1; R: Progress=0 rate=2; V: Progress=1 rate=-1; S: paused seek 0.5 record-only; trials=3 observe=2.0s");
         Both("# PREDICT P: 120->240 over 0.5s then hold; R: 0->240 over 0.5s; V: 240->0 over 1.0s (planner SimulateKeyframes, differenced to trial zero)");
         Both("# VERDICT rule: readbacks match (Duration + controller pre/post start), zero stable by capture polling, end value within 2 dips, RMS<=3 dips (tau +-100ms, best by model); no-calibration => INVALID");
+        Both($"# MODE path={(_k3ControllerLinearBackend ? "backend-via-dispatcher" : "direct")} (S cell skipped in backend mode)");
         try
         {
             var hwnd = Process.GetCurrentProcess().MainWindowHandle;
@@ -124,6 +127,15 @@ public sealed partial class MainPage
                             return (lastMedDip, lastMedPx, (int)((Stopwatch.GetTimestamp() - t0) * 1000 / Stopwatch.Frequency), false);
                     }
                 }
+                CompositionLoweringPlanner? backendPlanner = null;
+                CompositionDispatcher? backendDispatcher = null;
+                if (_k3ControllerLinearBackend)
+                {
+                    var probe = new StaticCapabilityProbe();
+                    probe.Add("offsetX", new[] { "Translation.X" });
+                    backendPlanner = new CompositionLoweringPlanner(probe);
+                    backendDispatcher = new CompositionDispatcher(probe, new WinRtCompositorBackend(_comp!, _ => _visual));
+                }
                 var cells = new[] { ("P", 0.5f, 1f), ("R", 0.0f, 2f), ("V", 1.0f, -1f) };
                 foreach (var (cell, prog, rate) in cells)
                 {
@@ -139,35 +151,67 @@ public sealed partial class MainPage
                             Both($"TRIAL cell={cell} trial={trial} zero={F(zeroDip, 2)} FAIL reason=zero-not-stable");
                             continue;
                         }
+                        float preProg = float.NaN, preRate = float.NaN, postProg = float.NaN, postRate = float.NaN;
+                        TimeSpan readDur = TimeSpan.MinValue;
+                        string assignNote;
+                        long q0 = Qpc;
                         try
                         {
-                            var k = _comp!.CreateScalarKeyFrameAnimation();
-                            k.InsertKeyFrame(0f, 0f);
-                            var linearEase = _comp!.CreateLinearEasingFunction();
-                            k.InsertKeyFrame(1f, 240f, linearEase);
-                            k.Duration = TimeSpan.FromSeconds(1.0);
-                            var ctrl = _comp!.CreateAnimationController();
-                            ctrl.Progress = prog;
-                            ctrl.PlaybackRate = rate;
-                            float preProg = ctrl.Progress, preRate = ctrl.PlaybackRate;
-                            TimeSpan readDur = k.Duration;
-                            string assignNote = $"assign ok readback durationMs={F(readDur.TotalMilliseconds, 0)} preProgress={F(preProg, 4)} preRate={F(preRate, 4)}";
-                            long q0 = Qpc;
-                            _visual!.StartAnimation("Translation.X", k, ctrl);
-                            float postProg = ctrl.Progress, postRate = ctrl.PlaybackRate;
-                            assignNote += $" postProgress={F(postProg, 4)} postRate={F(postRate, 4)}";
+                            if (_k3ControllerLinearBackend)
+                            {
+                                // Same cell through the planner + WinRT backend.
+                                // Position/Rate/Reversed per cell: P=(0.5,1,false),
+                                // R=(0,2,false), V=(1,1,true). Playing must be
+                                // true: a paused snapshot lowers to Hold.
+                                // A non-keyframe plan throws (trial-throw FAIL).
+                                var track = new Track("offsetX", 0);
+                                track.To(240, 1.0);
+                                var snap = new ControllerSnapshot
+                                {
+                                    Id = 1, Target = 1, ClockTime = 0,
+                                    Position = cell == "P" ? 0.5 : cell == "V" ? 1.0 : 0.0,
+                                    Rate = cell == "R" ? 2.0 : 1.0,
+                                    Reversed = cell == "V",
+                                    Playing = true,
+                                };
+                                snap.Timeline = new Timeline(new TrackNode(track));
+                                snap.OwnedProperties.Add("offsetX");
+                                LoweringPlan plan = backendPlanner!.Plan(snap);
+                                PropertyPlan? pp = plan.Find("offsetX");
+                                if (pp is null || pp.Kind != PlanKind.CompositorKeyframes || !pp.Paths.Contains("Translation.X"))
+                                    throw new InvalidOperationException($"K3 backend plan is not a compositor keyframe plan: {plan}");
+                                backendDispatcher!.Submit(snap);
+                                assignNote = $"backend-via-dispatcher cell={cell} plan={plan}";
+                            }
+                            else
+                            {
+                                var k = _comp!.CreateScalarKeyFrameAnimation();
+                                k.InsertKeyFrame(0f, 0f);
+                                var linearEase = _comp!.CreateLinearEasingFunction();
+                                k.InsertKeyFrame(1f, 240f, linearEase);
+                                k.Duration = TimeSpan.FromSeconds(1.0);
+                                var ctrl = _comp!.CreateAnimationController();
+                                ctrl.Progress = prog;
+                                ctrl.PlaybackRate = rate;
+                                preProg = ctrl.Progress; preRate = ctrl.PlaybackRate;
+                                readDur = k.Duration;
+                                assignNote = $"assign ok readback durationMs={F(readDur.TotalMilliseconds, 0)} preProgress={F(preProg, 4)} preRate={F(preRate, 4)}";
+                                _visual!.StartAnimation("Translation.X", k, ctrl);
+                                postProg = ctrl.Progress; postRate = ctrl.PlaybackRate;
+                                assignNote += $" postProgress={F(postProg, 4)} postRate={F(postRate, 4)}";
+                            }
                             await Task.Delay(2000);
                             long qEnd = Qpc;
                             CompReset(0, $"k3-controller {cell} t={trial} end");
                             // Let the stop present before the next
                             // trial's zero poll (S4 0037 lesson).
                             await Task.Delay(300);
-                            if (readDur != TimeSpan.FromSeconds(1.0) || Math.Abs(preProg - prog) > 1e-6 || Math.Abs(preRate - rate) > 1e-6)
+                            if (!_k3ControllerLinearBackend && (readDur != TimeSpan.FromSeconds(1.0) || Math.Abs(preProg - prog) > 1e-6 || Math.Abs(preRate - rate) > 1e-6))
                             {
                                 Both($"TRIAL cell={cell} trial={trial} {assignNote} FAIL reason=readback-mismatch");
                                 continue;
                             }
-                            if (Math.Abs(postProg - prog) > 1e-6 || Math.Abs(postRate - rate) > 1e-6)
+                            if (!_k3ControllerLinearBackend && (Math.Abs(postProg - prog) > 1e-6 || Math.Abs(postRate - rate) > 1e-6))
                             {
                                 Both($"TRIAL cell={cell} trial={trial} {assignNote} FAIL reason=controller-reset");
                                 continue;
@@ -226,7 +270,13 @@ public sealed partial class MainPage
                     }
                 }
                 // Cell S: paused seek, record-only (#22 sequencing,
-                // #22 warp noted; no gate).
+                // #22 warp noted; no gate). Skipped in backend mode: the
+                // planner has no pause representation.
+                if (_k3ControllerLinearBackend)
+                {
+                    Both("SEEK cell=S skipped in backend mode (no planner pause representation; record-only)");
+                }
+                else
                 {
                     CompReset(0, "k3-controller S zero");
                     long qZero = Qpc;

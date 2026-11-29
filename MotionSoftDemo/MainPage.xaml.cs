@@ -193,7 +193,7 @@ public sealed partial class MainPage : Page
         why = "none"; return false;
     }
 
-    private bool _lifecycle, _modeSwitch, _shutdownDone, _inject, _align, _maptest, _zetaProbe, _s3Probe, _s4Probe, _s5Probe, _k5Probe, _k1Probe, _k2Probe, _k4Probe, _k3Probe, _zetaTrajProbe, _rateFoldProbe, _interruptSeedProbe, _periodMinProbe, _ivNullProbe, _k3RestProbe, _startingValueProbe, _harnessNoiseProbe, _pointerPsProbe, _r2PostProbe, _r2P1Probe, _r2P4Probe, _r2P2Probe, _r2P3Probe, _r2P6Probe, _r2P7Probe, _s1v2Probe, _r2P8Probe, _r2P9Probe, _r2P10Probe, _r2P11Probe, _r3P12Probe, _r3E3Probe, _r350Probe, _r350Full, _m201NoiseProbe, _m2H5SeedProbe, _m202Probe, _z3aL1Dev, _m2DeltaVProbe, _m2DeltaVPrimeProbe, _m2WgcSeedAbsProbe, _m2WgcSeedCalibProbe, _m2WgcSeedPathBPrimeProbe, _m2WgcSeedPathAPrimeProbe, _m2H5DenomVerifyProbe, _m0Probe, _m3DpiProbe, _m3LostProbe, _m3LostSim, _m3XamlLostProbe, _m3XamlWithRive, _m3XamlRebuild, _m3FollowProbe, _m3MatrixProbe, _m3MatrixPacing, _s1PeriodProbe, _s1PeriodBackend, _compositionBackend, _s2DampingProbe, _s2ZeroDampingProbe, _s3IvProbe, _s5RestProbe, _s4DelayProbe, _k2OvershootProbe, _k1SegmentProbe, _k3ControllerProbe, _k3WarpProbe, _k3EaseProbe, _k3ControllerLinearProbe, _k4HoldProbe, _k5StopProbe, _k5StopDirectProbe, _k5LagProbe, _capProbe;
+    private bool _lifecycle, _modeSwitch, _shutdownDone, _inject, _align, _maptest, _zetaProbe, _s3Probe, _s4Probe, _s5Probe, _k5Probe, _k1Probe, _k2Probe, _k4Probe, _k3Probe, _zetaTrajProbe, _rateFoldProbe, _interruptSeedProbe, _periodMinProbe, _ivNullProbe, _k3RestProbe, _startingValueProbe, _harnessNoiseProbe, _pointerPsProbe, _r2PostProbe, _r2P1Probe, _r2P4Probe, _r2P2Probe, _r2P3Probe, _r2P6Probe, _r2P7Probe, _s1v2Probe, _r2P8Probe, _r2P9Probe, _r2P10Probe, _r2P11Probe, _r3P12Probe, _r3E3Probe, _r350Probe, _r350Full, _m201NoiseProbe, _m2H5SeedProbe, _m202Probe, _z3aL1Dev, _m2DeltaVProbe, _m2DeltaVPrimeProbe, _m2WgcSeedAbsProbe, _m2WgcSeedCalibProbe, _m2WgcSeedPathBPrimeProbe, _m2WgcSeedPathAPrimeProbe, _m2H5DenomVerifyProbe, _m0Probe, _m3DpiProbe, _m3LostProbe, _m3LostSim, _m3XamlLostProbe, _m3XamlWithRive, _m3XamlRebuild, _m3FollowProbe, _m3MatrixProbe, _m3MatrixPacing, _s1PeriodProbe, _s1PeriodBackend, _compositionBackend, _k1SegmentBackend, _k3ControllerLinearBackend, _s2DampingProbe, _s2ZeroDampingProbe, _s3IvProbe, _s5RestProbe, _s4DelayProbe, _k2OvershootProbe, _k1SegmentProbe, _k3ControllerProbe, _k3WarpProbe, _k3EaseProbe, _k3ControllerLinearProbe, _k4HoldProbe, _k5StopProbe, _k5StopDirectProbe, _k5LagProbe, _capProbe;
     // M3 probes start from a one-shot timer; a timer held only in a local can be collected
     // before it fires (M3-MATRIX lab note 2), so the field keeps it alive.
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _m3StartTimer;
@@ -241,6 +241,8 @@ public sealed partial class MainPage : Page
         _s1PeriodProbe = args0.Any(a => a.Equals("--s1-period-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S1_PERIOD_PROBE") == "1";
         _s1PeriodBackend = args0.Any(a => a.Equals("--s1-period-backend", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S1_PERIOD_BACKEND") == "1";
         _compositionBackend = args0.Any(a => a.Equals("--composition-backend", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_COMPOSITION_BACKEND") == "1";
+        _k1SegmentBackend = args0.Any(a => a.Equals("--k1-segment-backend", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_K1_SEGMENT_BACKEND") == "1";
+        _k3ControllerLinearBackend = args0.Any(a => a.Equals("--k3-controller-linear-backend", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_K3_CONTROLLER_LINEAR_BACKEND") == "1";
             _s2DampingProbe = args0.Any(a => a.Equals("--s2-damping-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S2_DAMPING_PROBE") == "1";
             _s2ZeroDampingProbe = args0.Any(a => a.Equals("--s2-zero-damping-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S2_ZERO_DAMPING_PROBE") == "1";
             _s3IvProbe = args0.Any(a => a.Equals("--s3-iv-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S3_IV_PROBE") == "1";
@@ -945,6 +947,7 @@ public sealed partial class MainPage : Page
         if (_compDispatcher is not null) return;
         var probe = new FluidMotion.Composition.StaticCapabilityProbe();
         probe.Add("offsetX", new[] { "Translation.X" }); // design §7: evidence path, not the C++ Offset.X table
+        probe.Add("opacity", new[] { "Opacity" }); // design §7; no demo/probe driver animates opacity yet
         _compPlanner = new FluidMotion.Composition.CompositionLoweringPlanner(probe);
         _compDispatcher = new FluidMotion.Composition.CompositionDispatcher(probe, new FluidMotion.Composition.WinRt.WinRtCompositorBackend(_comp!, _ => _visual));
     }
@@ -1009,11 +1012,42 @@ public sealed partial class MainPage : Page
         if (!_compMode || _comp is null || _visual is null) { Log($"{label}: skipped (software mode)"); return null; }
         var now = Now;
         ShadowNow(now, out var v0, out _);
+        var q = Qpc;
+        if (_compositionBackend)
+        {
+            EnsureCompBackend();
+            // Same enter through the planner + WinRT backend: one bezier
+            // segment from the shadow value. The batch is kept so the
+            // completion wait in RunSuite still observes completion; the
+            // backend starts no controller, so _lastKeyCtrl stays null.
+            // A non-keyframe plan falls through to the hand-written path.
+            var track = new FluidMotion.Composition.Track("offsetX", v0);
+            track.To(target, seconds, FluidMotion.Composition.Curve.Bezier(EnterC1.X, EnterC1.Y, EnterC2.X, EnterC2.Y));
+            var snap = new FluidMotion.Composition.ControllerSnapshot { Id = 1, Target = 1, ClockTime = 0, Position = 0, Rate = 1, Playing = true };
+            snap.Timeline = new FluidMotion.Composition.Timeline(new FluidMotion.Composition.TrackNode(track));
+            snap.OwnedProperties.Add("offsetX");
+            FluidMotion.Composition.LoweringPlan plan = _compPlanner!.Plan(snap);
+            FluidMotion.Composition.PropertyPlan? pp = plan.Find("offsetX");
+            if (pp is not null && pp.Kind == FluidMotion.Composition.PlanKind.CompositorKeyframes && pp.Paths.Contains("Translation.X"))
+            {
+                var backendBatch = _comp.CreateScopedBatch(CompositionBatchTypes.Animation);
+                _compDispatcher!.Submit(snap);
+                backendBatch.End();
+                Log($"COMP bezier controller: created Progress=n/a rate=n/a (backend, no controller); TryGet after Start={CtrlDesc(_visual.TryGetAnimationController("Translation.X"))}");
+                _lastKeyCtrl = null; _lastKeyBatch = backendBatch; _lastKeyCompleted = false;
+                backendBatch.Completed += (_, __) => { _lastKeyCompleted = true; Log($"COMP bezier batch Completed Progress={CtrlDesc(_visual.TryGetAnimationController("Translation.X"))}"); };
+                _shActive = false; _compStatic = target;           // target after completion (K4)
+                var backendCs = new CompStart(label, q, now, v0, 0, target, 0, 0, false, seconds);
+                _starts.Add(backendCs);
+                Log($"COMP bezier [backend] [{label}] -> {F(target)} from(shadow)={F(v0)} {seconds * 1000}ms qpc={q} plan={plan}");
+                return backendCs;
+            }
+            Log($"COMP bezier [backend-fallback] [{label}] plan={plan} -> direct path");
+        }
         var k = _comp.CreateScalarKeyFrameAnimation();
         k.InsertKeyFrame(0f, (float)v0);   // explicit from (avoid StartingValue race with a just-reset visual)
         k.InsertKeyFrame(1f, (float)target, _comp.CreateCubicBezierEasingFunction(EnterC1, EnterC2));
         k.Duration = TimeSpan.FromSeconds(seconds);
-        var q = Qpc;
         // KeyFrame: AnimationController works. Prefer 3-arg StartAnimation so we hold a live controller.
         var ctrl = _comp.CreateAnimationController();
         var batch = _comp.CreateScopedBatch(CompositionBatchTypes.Animation);

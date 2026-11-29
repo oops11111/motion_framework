@@ -52,6 +52,8 @@ using System.Text;
 using System.Threading.Tasks;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
+using FluidMotion.Composition;
+using FluidMotion.Composition.WinRt;
 
 namespace MotionSoftDemo;
 
@@ -71,6 +73,7 @@ public sealed partial class MainPage
         Both("# CELL keys (0.0,0,none) (0.5,120,easeIn 0.42,0-1,1) (1.0,240,easeOut 0,0-0.58,1) duration=1.0s trials=3 observe=2.0s");
         Both("# PREDICT ENDING: seg1 easeIn, seg2 easeOut; STARTING (rival): seg1 linear, seg2 easeIn; max model gap 44.3 dips");
         Both("# VERDICT rule: readbacks match, zero stable by capture polling, |settled-zero-240|<=2 dips, RMS-ending<=3 dips, RMS-starting>=10 dips (tau +-100ms, best by ENDING); no-calibration => INVALID");
+        Both($"# MODE path={(_k1SegmentBackend ? "backend-via-dispatcher" : "direct")}");
         try
         {
             var hwnd = Process.GetCurrentProcess().MainWindowHandle;
@@ -141,6 +144,15 @@ public sealed partial class MainPage
                     if (u <= 0.5) return zero + 120 * (u / 0.5);
                     return zero + 120 + 120 * BezierEase((u - 0.5) / 0.5, 0.42, 0.0, 1.0, 1.0);
                 }
+                CompositionLoweringPlanner? backendPlanner = null;
+                CompositionDispatcher? backendDispatcher = null;
+                if (_k1SegmentBackend)
+                {
+                    var probe = new StaticCapabilityProbe();
+                    probe.Add("offsetX", new[] { "Translation.X" });
+                    backendPlanner = new CompositionLoweringPlanner(probe);
+                    backendDispatcher = new CompositionDispatcher(probe, new WinRtCompositorBackend(_comp!, _ => _visual));
+                }
                 for (int trial = 0; trial < 3; trial++)
                 {
                     total++;
@@ -154,26 +166,50 @@ public sealed partial class MainPage
                         continue;
                     }
                     TimeSpan readDur = TimeSpan.MinValue;
+                    string assignNote;
+                    long q0 = Qpc;
                     try
                     {
-                        var easeIn = _comp!.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0f), new Vector2(1f, 1f));
-                        var easeOut = _comp!.CreateCubicBezierEasingFunction(new Vector2(0f, 0f), new Vector2(0.58f, 1f));
-                        var k = _comp!.CreateScalarKeyFrameAnimation();
-                        k.InsertKeyFrame(0f, 0f);
-                        k.InsertKeyFrame(0.5f, 120f, easeIn);
-                        k.InsertKeyFrame(1f, 240f, easeOut);
-                        k.Duration = TimeSpan.FromSeconds(1.0);
-                        readDur = k.Duration;
-                        string assignNote = $"assign ok readback durationMs={F(readDur.TotalMilliseconds, 0)}";
-                        long q0 = Qpc;
-                        _visual!.StartAnimation("Translation.X", k);
+                        if (_k1SegmentBackend)
+                        {
+                            // Same keys through the planner + WinRT backend.
+                            // Playing must be true: a paused snapshot lowers
+                            // to Hold, not keyframes. A non-keyframe plan
+                            // throws (trial-throw FAIL): silently testing
+                            // the direct path would be worse.
+                            var track = new Track("offsetX", 0);
+                            track.To(120, 0.5, Curve.Bezier(0.42, 0.0, 1.0, 1.0));
+                            track.To(240, 0.5, Curve.Bezier(0.0, 0.0, 0.58, 1.0));
+                            var snap = new ControllerSnapshot { Id = 1, Target = 1, ClockTime = 0, Position = 0, Rate = 1, Playing = true };
+                            snap.Timeline = new Timeline(new TrackNode(track));
+                            snap.OwnedProperties.Add("offsetX");
+                            LoweringPlan plan = backendPlanner!.Plan(snap);
+                            PropertyPlan? pp = plan.Find("offsetX");
+                            if (pp is null || pp.Kind != PlanKind.CompositorKeyframes || !pp.Paths.Contains("Translation.X"))
+                                throw new InvalidOperationException($"K1 backend plan is not a compositor keyframe plan: {plan}");
+                            backendDispatcher!.Submit(snap);
+                            assignNote = $"backend-via-dispatcher plan={plan}";
+                        }
+                        else
+                        {
+                            var easeIn = _comp!.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0f), new Vector2(1f, 1f));
+                            var easeOut = _comp!.CreateCubicBezierEasingFunction(new Vector2(0f, 0f), new Vector2(0.58f, 1f));
+                            var k = _comp!.CreateScalarKeyFrameAnimation();
+                            k.InsertKeyFrame(0f, 0f);
+                            k.InsertKeyFrame(0.5f, 120f, easeIn);
+                            k.InsertKeyFrame(1f, 240f, easeOut);
+                            k.Duration = TimeSpan.FromSeconds(1.0);
+                            readDur = k.Duration;
+                            assignNote = $"assign ok readback durationMs={F(readDur.TotalMilliseconds, 0)}";
+                            _visual!.StartAnimation("Translation.X", k);
+                        }
                         await Task.Delay(2000);
                         long qEnd = Qpc;
                         CompReset(0, $"k1-segment t={trial} end");
                         // Let the stop present before the next
                         // trial's zero poll (S4 0037 lesson).
                         await Task.Delay(300);
-                        if (readDur != TimeSpan.FromSeconds(1.0))
+                        if (!_k1SegmentBackend && readDur != TimeSpan.FromSeconds(1.0))
                         {
                             Both($"TRIAL trial={trial} {assignNote} FAIL reason=readback-mismatch");
                             continue;
