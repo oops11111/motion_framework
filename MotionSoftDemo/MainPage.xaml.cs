@@ -193,7 +193,7 @@ public sealed partial class MainPage : Page
         why = "none"; return false;
     }
 
-    private bool _lifecycle, _modeSwitch, _shutdownDone, _inject, _align, _maptest, _zetaProbe, _s3Probe, _s4Probe, _s5Probe, _k5Probe, _k1Probe, _k2Probe, _k4Probe, _k3Probe, _zetaTrajProbe, _rateFoldProbe, _interruptSeedProbe, _periodMinProbe, _ivNullProbe, _k3RestProbe, _startingValueProbe, _harnessNoiseProbe, _pointerPsProbe, _r2PostProbe, _r2P1Probe, _r2P4Probe, _r2P2Probe, _r2P3Probe, _r2P6Probe, _r2P7Probe, _s1v2Probe, _r2P8Probe, _r2P9Probe, _r2P10Probe, _r2P11Probe, _r3P12Probe, _r3E3Probe, _r350Probe, _r350Full, _m201NoiseProbe, _m2H5SeedProbe, _m202Probe, _z3aL1Dev, _m2DeltaVProbe, _m2DeltaVPrimeProbe, _m2WgcSeedAbsProbe, _m2WgcSeedCalibProbe, _m2WgcSeedPathBPrimeProbe, _m2WgcSeedPathAPrimeProbe, _m2H5DenomVerifyProbe, _m0Probe, _m3DpiProbe, _m3LostProbe, _m3LostSim, _m3XamlLostProbe, _m3XamlWithRive, _m3XamlRebuild, _m3FollowProbe, _m3MatrixProbe, _m3MatrixPacing, _s1PeriodProbe, _s1PeriodBackend, _s2DampingProbe, _s2ZeroDampingProbe, _s3IvProbe, _s5RestProbe, _s4DelayProbe, _k2OvershootProbe, _k1SegmentProbe, _k3ControllerProbe, _k3WarpProbe, _k3EaseProbe, _k3ControllerLinearProbe, _k4HoldProbe, _k5StopProbe, _k5StopDirectProbe, _k5LagProbe, _capProbe;
+    private bool _lifecycle, _modeSwitch, _shutdownDone, _inject, _align, _maptest, _zetaProbe, _s3Probe, _s4Probe, _s5Probe, _k5Probe, _k1Probe, _k2Probe, _k4Probe, _k3Probe, _zetaTrajProbe, _rateFoldProbe, _interruptSeedProbe, _periodMinProbe, _ivNullProbe, _k3RestProbe, _startingValueProbe, _harnessNoiseProbe, _pointerPsProbe, _r2PostProbe, _r2P1Probe, _r2P4Probe, _r2P2Probe, _r2P3Probe, _r2P6Probe, _r2P7Probe, _s1v2Probe, _r2P8Probe, _r2P9Probe, _r2P10Probe, _r2P11Probe, _r3P12Probe, _r3E3Probe, _r350Probe, _r350Full, _m201NoiseProbe, _m2H5SeedProbe, _m202Probe, _z3aL1Dev, _m2DeltaVProbe, _m2DeltaVPrimeProbe, _m2WgcSeedAbsProbe, _m2WgcSeedCalibProbe, _m2WgcSeedPathBPrimeProbe, _m2WgcSeedPathAPrimeProbe, _m2H5DenomVerifyProbe, _m0Probe, _m3DpiProbe, _m3LostProbe, _m3LostSim, _m3XamlLostProbe, _m3XamlWithRive, _m3XamlRebuild, _m3FollowProbe, _m3MatrixProbe, _m3MatrixPacing, _s1PeriodProbe, _s1PeriodBackend, _compositionBackend, _s2DampingProbe, _s2ZeroDampingProbe, _s3IvProbe, _s5RestProbe, _s4DelayProbe, _k2OvershootProbe, _k1SegmentProbe, _k3ControllerProbe, _k3WarpProbe, _k3EaseProbe, _k3ControllerLinearProbe, _k4HoldProbe, _k5StopProbe, _k5StopDirectProbe, _k5LagProbe, _capProbe;
     // M3 probes start from a one-shot timer; a timer held only in a local can be collected
     // before it fires (M3-MATRIX lab note 2), so the field keeps it alive.
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _m3StartTimer;
@@ -240,6 +240,7 @@ public sealed partial class MainPage : Page
         _s1v2Probe = args0.Any(a => a.Equals("--s1v2-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S1V2_PROBE") == "1";
         _s1PeriodProbe = args0.Any(a => a.Equals("--s1-period-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S1_PERIOD_PROBE") == "1";
         _s1PeriodBackend = args0.Any(a => a.Equals("--s1-period-backend", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S1_PERIOD_BACKEND") == "1";
+        _compositionBackend = args0.Any(a => a.Equals("--composition-backend", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_COMPOSITION_BACKEND") == "1";
             _s2DampingProbe = args0.Any(a => a.Equals("--s2-damping-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S2_DAMPING_PROBE") == "1";
             _s2ZeroDampingProbe = args0.Any(a => a.Equals("--s2-zero-damping-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S2_ZERO_DAMPING_PROBE") == "1";
             _s3IvProbe = args0.Any(a => a.Equals("--s3-iv-probe", StringComparison.OrdinalIgnoreCase)) || Environment.GetEnvironmentVariable("MF_S3_IV_PROBE") == "1";
@@ -936,20 +937,62 @@ public sealed partial class MainPage : Page
     private sealed record CompStart(string Label, long Qpc, double NowMs, double From, double FromVel, double Target, double Response, double Damping, bool Spring, double Duration);
     private readonly List<CompStart> _starts = new();
 
+    private FluidMotion.Composition.CompositionLoweringPlanner? _compPlanner;
+    private FluidMotion.Composition.CompositionDispatcher? _compDispatcher;
+
+    private void EnsureCompBackend()
+    {
+        if (_compDispatcher is not null) return;
+        var probe = new FluidMotion.Composition.StaticCapabilityProbe();
+        probe.Add("offsetX", new[] { "Translation.X" }); // design §7: evidence path, not the C++ Offset.X table
+        _compPlanner = new FluidMotion.Composition.CompositionLoweringPlanner(probe);
+        _compDispatcher = new FluidMotion.Composition.CompositionDispatcher(probe, new FluidMotion.Composition.WinRt.WinRtCompositorBackend(_comp!, _ => _visual));
+    }
+
     /// Retarget/start the compositor spring. InitialValue/InitialVelocity are set explicitly from the shadow state (spec §2.1).
     private CompStart? CompSpring(double target, string label, double response = SpringResponse, double damping = SpringDamping)
     {
         if (!_compMode || _comp is null || _visual is null) { Log($"{label}: skipped (software mode)"); return null; }
         var now = Now;
         ShadowNow(now, out var v0, out var vel0);
+        var gen = ++_compGen;
+        var q = Qpc;
+        if (_compositionBackend)
+        {
+            EnsureCompBackend();
+            // Same retarget through the planner + WinRT backend: the override
+            // snapshot seeds the spring from the shadow state, the dispatcher
+            // lowers it (Period = response / 2π, S1 v2). If the plan is not a
+            // compositor spring, fall through to the hand-written path and log it.
+            // SpringParams is fully qualified: MotionSoftDemo has its own (MotionSystem.cs).
+            var snap = new FluidMotion.Composition.ControllerSnapshot { Id = 1, Target = 1, ClockTime = 0 };
+            snap.OwnedProperties.Add("offsetX");
+            snap.Overrides.Add(new FluidMotion.Composition.SpringOverrideInfo
+            {
+                Property = "offsetX",
+                Params = new FluidMotion.Composition.SpringParams(response, damping),
+                From = v0, FromVelocity = vel0, Target = target, StartClock = 0,
+            });
+            FluidMotion.Composition.LoweringPlan plan = _compPlanner!.Plan(snap);
+            FluidMotion.Composition.PropertyPlan? pp = plan.Find("offsetX");
+            if (pp is not null && pp.Kind == FluidMotion.Composition.PlanKind.CompositorSpring && pp.Paths.Contains("Translation.X"))
+            {
+                _compDispatcher!.Submit(snap);
+                _shActive = true; _shFrom = v0; _shVel = vel0; _shTarget = target; _shT0Ms = now; _shResponse = response; _shDamping = damping;
+                _shSettle = MfProbe.mf_spring_settle(response, damping, v0, target, vel0);
+                var cs = new CompStart(label, q, now, v0, vel0, target, response, damping, true, _shSettle);
+                _starts.Add(cs);
+                Log($"COMP spring [backend] [{label}] gen={gen} -> {F(target)} InitialValue={F(v0)} InitialVelocity={F(vel0)} Period={response}s mappedPeriod={F(pp.Spring.Period)}s DampingRatio={damping} shadowSettle={F(_shSettle)}s qpc={q}");
+                return cs;
+            }
+            Log($"COMP spring [backend-fallback] [{label}] plan={plan} -> direct path");
+        }
         var a = _comp.CreateSpringScalarAnimation();
         a.FinalValue = (float)target;
         a.InitialValue = (float)v0;                         // explicit seed (shadow state)
         a.InitialVelocity = (float)vel0;                    // explicit seed; default would be 0 (no inheritance)
         a.Period = TimeSpan.FromSeconds(response);          // S1: Period = response (under test)
         a.DampingRatio = (float)damping;                    // S2
-        var gen = ++_compGen;
-        var q = Qpc;
         _visual.StartAnimation("Translation.X", a);
         var ctrl = _visual.TryGetAnimationController("Translation.X");
         // NaturalMotion: TryGet is expected null (AnimationController is KeyFrame-only). Documented in #10.
