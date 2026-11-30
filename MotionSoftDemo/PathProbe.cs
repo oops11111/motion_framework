@@ -15,6 +15,8 @@
 //     animated Offset.X = differenced Cx + the at-rest Offset.X baseline
 //     read once before any Offset animation; per-trial zero differencing
 //     would be wrong here because each animation replaces the value)
+// 0064: settle 300ms after CompReset before the KEY-T zero poll only;
+// gates, tolerances, cells and the Offset absolute differencing unchanged.
 // Verdict: PASS iff 12/12. A CONCLUSION line states only the observed
 // asymmetry (or equivalence); it changes no code and settles no policy.
 // Artifact: win_path_raw.txt.
@@ -189,6 +191,12 @@ public sealed partial class MainPage
                         if (!absolute)
                         {
                             CompReset(0, $"path {label} t={k} zero");
+                            // 0064 (S4 0037 lesson): let the reset present
+                            // before polling the zero. In 0063 the poll
+                            // read the previous trial's settled value
+                            // (stable=True, 238.56) because the reset had
+                            // not presented within the poll window.
+                            await Task.Delay(300);
                             long qZero = Qpc;
                             var (zd, _, zw, zs) = await PollStablePath(qZero);
                             Both($"ZERO {label} t={k} waitedMs={zw} zero={F(zd, 2)} stable={zs}");
