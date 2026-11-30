@@ -15,6 +15,8 @@
 //     animated Offset.X = differenced Cx + the at-rest Offset.X baseline
 //     read once before any Offset animation; per-trial zero differencing
 //     would be wrong here because each animation replaces the value)
+// 0065: the KEY-T zero poll accepts only a stable median within 2 dips
+// of the commanded reset value (0); timeout 3000ms unchanged.
 // 0064: settle 300ms after CompReset before the KEY-T zero poll only;
 // gates, tolerances, cells and the Offset absolute differencing unchanged.
 // Verdict: PASS iff 12/12. A CONCLUSION line states only the observed
@@ -107,7 +109,12 @@ public sealed partial class MainPage
                 // Poll-until-stable helper (S4 0036/0037, as in K3): median
                 // of the last 5 captures after the reset, requiring 3
                 // consecutive FRESH medians spanning <= 0.5 dips.
-                async Task<(double medDip, double medPx, int waitedMs, bool stable)> PollStablePath(long qAfterReset)
+                // 0065: the poll accepts only a stable median near the
+                // commanded reset value. In 0063/0064 it returned early on
+                // a stale plateau (238.68, stable=True) because its three
+                // medians overlap and it never compared the value against
+                // the reset target.
+                async Task<(double medDip, double medPx, int waitedMs, bool stable)> PollStablePath(long qAfterReset, double expectedDip)
                 {
                     long t0 = Stopwatch.GetTimestamp();
                     var recent = new List<double>();
@@ -124,7 +131,7 @@ public sealed partial class MainPage
                             lastMedPx = MedianS1(caps.Select(c => c.Cx).ToList());
                             recent.Add(lastMedDip);
                             if (recent.Count > 3) recent.RemoveAt(0);
-                            if (recent.Count == 3 && recent.Max() - recent.Min() <= 0.5)
+                            if (recent.Count == 3 && recent.Max() - recent.Min() <= 0.5 && Math.Abs(lastMedDip - expectedDip) <= 2.0)
                                 return (lastMedDip, lastMedPx, (int)((Stopwatch.GetTimestamp() - t0) * 1000 / Stopwatch.Frequency), true);
                         }
                         if ((Stopwatch.GetTimestamp() - t0) * 1000 / Stopwatch.Frequency >= 3000)
@@ -198,7 +205,7 @@ public sealed partial class MainPage
                             // not presented within the poll window.
                             await Task.Delay(300);
                             long qZero = Qpc;
-                            var (zd, _, zw, zs) = await PollStablePath(qZero);
+                            var (zd, _, zw, zs) = await PollStablePath(qZero, 0.0);
                             Both($"ZERO {label} t={k} waitedMs={zw} zero={F(zd, 2)} stable={zs}");
                             if (!zs || double.IsNaN(zd))
                             {
