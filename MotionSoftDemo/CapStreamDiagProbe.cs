@@ -101,7 +101,7 @@ public sealed partial class MainPage
                 // successive filtered captures only.
                 async Task ObserveCapStream(string phase, long qMark, int baseCount, int baseFrames, int samples)
                 {
-                    long lastSrt = -1;
+                    double lastSrt = -1;
                     var markCaps = ReadCaptures().OrderBy(c => c.QpcArrive).ToList();
                     Cap? lastBefore = markCaps.Where(c => c.QpcArrive < qMark).LastOrDefault();
                     Both($"MARK phase={phase} lastBeforeSrt={F(lastBefore is null ? double.NaN : lastBefore.T100ns, 0)} lastBeforeCx={F(lastBefore is null ? double.NaN : lastBefore.Cx, 2)} lastBeforeN={(lastBefore is null ? -1 : lastBefore.N)} baseCount={baseCount} baseFrames={baseFrames}");
@@ -120,7 +120,7 @@ public sealed partial class MainPage
                         double srtDeltaMs = double.NaN;
                         if (filtCaps.Count > 0)
                         {
-                            long srtNow = filtCaps[filtCaps.Count - 1].T100ns;
+                            double srtNow = filtCaps[filtCaps.Count - 1].T100ns;
                             if (lastSrt >= 0) srtDeltaMs = (srtNow - lastSrt) / 10000.0;
                             lastSrt = srtNow;
                         }
