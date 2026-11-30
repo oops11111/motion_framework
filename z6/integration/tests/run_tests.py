@@ -86,6 +86,16 @@ def main():
         for name in ['AnimationLifecycle', 'Retarget', 'FrameTick', 'PresentStats', 'IdleTransition', 'TokenLoad']:
             assert 'ok E1 event ' + name in text
 
+        # MF-02/0054: the C# lowering port must stay plan-identical to the
+        # C++ planner. The diff test mirrors the planner-only cases of
+        # composition_tests.cpp with the same inputs, gates and tolerances;
+        # the C++ side is covered by the native_test step above. 420 is the
+        # case count as written; if cases are added or removed, update it
+        # here with the change (a drop fails loudly instead of passing
+        # silently).
+        difftest_log = run('difftest', ['dotnet', 'run', '--project', str(ROOT / 'src/FluidMotion.Composition.DiffTest/FluidMotion.Composition.DiffTest.csproj'), '-c', cfg])
+        assert re.search(rb'\b420 checks, 0 failures\b', difftest_log.read_bytes()), 'C# lowering diff test must be 420/0'
+
         source = ROOT / 'z5/t3_results_dev/K93N3P8'
         tool = out / 'surface_tool'
         tool.mkdir()
