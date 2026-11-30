@@ -129,7 +129,7 @@ public sealed partial class MainPage
                 {
                     var s = new ControllerSnapshot { Id = id, Target = 1, ClockTime = 0, Playing = true };
                     s.OwnedProperties.Add("offsetX");
-                    s.Overrides.Add(new SpringOverrideInfo { Property = "offsetX", Params = new SpringParams(0.5, 0.78), From = from, FromVelocity = 0, Target = target, StartClock = 0 });
+                    s.Overrides.Add(new SpringOverrideInfo { Property = "offsetX", Params = new FluidMotion.Composition.SpringParams(0.5, 0.78), From = from, FromVelocity = 0, Target = target, StartClock = 0 });
                     return s;
                 }
 
@@ -177,7 +177,7 @@ public sealed partial class MainPage
                 {
                     var snap = new ControllerSnapshot { Id = 13, Target = 1, ClockTime = 0, Playing = true };
                     snap.OwnedProperties.Add("offsetX");
-                    snap.Overrides.Add(new SpringOverrideInfo { Property = "offsetX", Params = new SpringParams(0, 0.78), From = 0, FromVelocity = 0, Target = 240, StartClock = 0 });
+                    snap.Overrides.Add(new SpringOverrideInfo { Property = "offsetX", Params = new FluidMotion.Composition.SpringParams(0, 0.78), From = 0, FromVelocity = 0, Target = 240, StartClock = 0 });
                     LoweringPlan plan = planner.Plan(snap);
                     PropertyPlan? pp = plan.Find("offsetX");
                     dispatcher.Submit(snap);
